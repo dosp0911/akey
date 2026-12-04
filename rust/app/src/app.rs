@@ -17,6 +17,7 @@ pub fn run() {
         // 두 번째 실행은 이미 떠 있는 앱의 팝오버를 연다
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_popover(app)))
         .plugin(tauri_plugin_positioner::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(AppState::new(store))
         .invoke_handler(tauri::generate_handler![
@@ -40,6 +41,8 @@ pub fn run() {
             crate::commands::set_conceal_clipboard,
             crate::commands::set_autostart,
             crate::commands::copy_agent_prompt,
+            crate::commands::export_secrets,
+            crate::commands::import_secrets,
             crate::commands::open_settings,
             crate::commands::fit_popover,
             crate::commands::resize_popover,

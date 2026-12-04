@@ -261,6 +261,13 @@ input.mono { font-family: var(--mono); }
 .help { font-size: 11px; color: var(--secondary); padding: 0 0 10px; margin-top: -4px; }
 .help.error { color: var(--red); }
 .help.warning { color: var(--orange); }
+.settings .spacer { flex: 1; }
+.btn[aria-pressed="true"] { background: var(--card-revealed); }
+.pass-row { display: flex; gap: 8px; padding: 0 0 10px; }
+.pass {
+  flex: 1; min-width: 0; font: inherit; color: var(--text);
+  background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px; padding: 4px 8px;
+}
 .prompt {
   margin: 0 0 12px; padding: 8px 10px; border-radius: 6px;
   background: var(--field-bg); border: 1px solid var(--field-border);

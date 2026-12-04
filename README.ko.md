@@ -109,6 +109,8 @@ akey groups                       묶음 목록 (번호, 이름, 개수)
 akey groups G 이름|--clear        묶음 이름 바꾸기 / 지우기
 akey allow NAME|--all [--hours N] 에이전트가 인증 없이 읽도록 허용 (N 생략 시 무기한)
 akey deny NAME|--all              허용 해제
+akey export FILE                  전체를 암호 건 파일로 내보내기 (age 형식)
+akey import FILE [--overwrite]    다른 컴퓨터에서 가져오기 (이미 있는 이름은 건너뜀)
 ```
 
 인증 규칙:

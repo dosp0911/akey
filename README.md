@@ -109,6 +109,8 @@ akey groups                       list groups (number, name, count)
 akey groups G NAME|--clear        rename / clear a group name
 akey allow NAME|--all [--hours N] let agents read without asking (no N = no expiry)
 akey deny NAME|--all              revoke access
+akey export FILE                  export everything to a passphrase-protected file (age format)
+akey import FILE [--overwrite]    import it on another computer (existing names are skipped)
 ```
 
 When akey asks:

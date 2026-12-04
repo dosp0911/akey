@@ -5,7 +5,7 @@ pub mod mask;
 use std::io::{IsTerminal, Read, Write};
 
 use akey_core::grants::{self, now};
-use akey_core::{is_valid_name, tr, Error, Groups, SecretStore, GROUP_COUNT};
+use akey_core::{is_valid_name, transfer, tr, Error, Groups, SecretStore, GROUP_COUNT};
 
 pub const EXIT_DENIED: i32 = 77;
 
@@ -28,9 +28,11 @@ pub fn usage() -> String {
   akey allow --all [--hours N]      모든 시크릿(앞으로 추가될 것 포함) 허용
   akey deny NAME                    허용 해제 (다시 매번 묻기)
   akey deny --all                   전체 허용과 개별 허용을 모두 해제
+  akey export FILE                  모든 시크릿을 암호 건 파일로 내보내기 (다른 컴퓨터로 옮길 때)
+  akey import FILE [--overwrite]    내보낸 파일 가져오기 (이미 있는 이름은 건너뜀)
 
 get/exec 는 허용되지 않은 시크릿이면 Touch ID·Windows Hello(또는 로그인 비밀번호)를 묻습니다.
-allow, rm, mv, 덮어쓰기, 메모 바꾸기는 항상 인증이 필요합니다.
+allow, rm, mv, export, 덮어쓰기, 메모 바꾸기는 항상 인증이 필요합니다. 파일 암호는 터미널에서 직접 입력합니다.
 G 는 묶음 번호(1-7) 또는 묶음 이름입니다. 묶음 옮기기와 이름 바꾸기는 인증 없이 됩니다.
 새 시크릿 등록(set)은 인증 없이 됩니다. 에이전트는 값을 명령줄에 쓰지 말고 파이프로 넘기세요:
   printf %s \"$VALUE\" | akey set NAME
@@ -52,9 +54,11 @@ G 는 묶음 번호(1-7) 또는 묶음 이름입니다. 묶음 옮기기와 이�
   akey allow --all [--hours N]      allow every secret, including future ones
   akey deny NAME                    revoke (ask every time again)
   akey deny --all                   revoke all-access and every per-secret access
+  akey export FILE                  export every secret to a passphrase-protected file (to move computers)
+  akey import FILE [--overwrite]    import an exported file (existing names are skipped)
 
 get/exec ask for Touch ID / Windows Hello (or your login password) unless the secret is allowed.
-allow, rm, mv, overwriting and changing a note always ask.
+allow, rm, mv, export, overwriting and changing a note always ask. File passphrases are typed in a terminal.
 G is a group number (1-7) or a group name. Moving and renaming groups doesn't ask.
 Adding a new secret (set) doesn't ask. Agents should pipe the value, never put it on the command line:
   printf %s \"$VALUE\" | akey set NAME
@@ -76,9 +80,11 @@ Change the output language from the menu bar (tray) icon: right-click → Settin
   akey allow --all [--hours N]      允许所有密钥（包括以后添加的）
   akey deny NAME                    撤销访问（恢复每次询问）
   akey deny --all                   撤销全部访问和每个密钥的访问
+  akey export FILE                  将所有密钥导出到受密码保护的文件（用于换电脑）
+  akey import FILE [--overwrite]    导入导出的文件（跳过已存在的名称）
 
 get/exec 读取未被允许的密钥时会要求 Touch ID / Windows Hello（或登录密码）。
-allow、rm、mv、覆盖和修改备注每次都需要验证。
+allow、rm、mv、export、覆盖和修改备注每次都需要验证。文件密码需在终端中直接输入。
 G 是分组编号（1-7）或分组名称。移动分组和重命名分组无需验证。
 添加新密钥（set）无需验证。助手应通过管道传入值，不要写在命令行中：
   printf %s \"$VALUE\" | akey set NAME
@@ -391,6 +397,54 @@ fn dispatch(args: &[String], store: &dyn SecretStore) -> Result<i32, Error> {
             Ok(0)
         }
 
+        "export" => {
+            let [path] = rest.as_slice() else { return Ok(bad()) };
+            let path = std::path::Path::new(path);
+            if path.exists() {
+                return Err(Error::AlreadyExists(path.display().to_string()));
+            }
+            // 모든 값을 꺼내므로 허용 여부와 상관없이 항상 인증한다
+            if !store.authenticate(&tr("모든 시크릿을 파일로 내보내려고 합니다", "export every secret to a file", "将所有密钥导出到文件")) {
+                return Ok(denied());
+            }
+            let Some(pass) = new_passphrase()? else { return Ok(1) };
+            let bundle = transfer::collect(store)?;
+            let data = transfer::encrypt(&bundle, &pass)?;
+            transfer::write_file(path, &data, false).map_err(|e| Error::Backend(e.to_string()))?;
+            let n = bundle.secrets.len();
+            err(&tr(
+                &format!("{n}개를 내보냄: {} (허용 설정은 담지 않음)", path.display()),
+                &format!("Exported {n}: {} (access settings are not included)", path.display()),
+                &format!("已导出 {n} 个：{}（不包含访问设置）", path.display()),
+            ));
+            Ok(0)
+        }
+
+        "import" => {
+            let (path, overwrite) = match rest.as_slice() {
+                [path] => (*path, false),
+                [path, "--overwrite"] | ["--overwrite", path] => (*path, true),
+                _ => return Ok(bad()),
+            };
+            let data = std::fs::read(path).map_err(|e| Error::Backend(format!("{path}: {e}")))?;
+            let Some(pass) = prompt_passphrase(&tr("파일 암호: ", "File passphrase: ", "文件密码："))? else { return Ok(1) };
+            let bundle = transfer::decrypt(&data, &pass)?;
+            let conflicts = transfer::conflicts(store, &bundle)?;
+            if overwrite && !conflicts.is_empty() {
+                let list = conflicts.join(", ");
+                if !store.authenticate(&tr(
+                    &format!("가져오면서 덮어쓰려고 합니다: {list}"),
+                    &format!("overwrite while importing: {list}"),
+                    &format!("导入时覆盖：{list}"),
+                )) {
+                    return Ok(denied());
+                }
+            }
+            let report = transfer::apply(store, &bundle, overwrite)?;
+            err(&report.summary());
+            Ok(0)
+        }
+
         "help" | "-h" | "--help" => {
             println!("{}", usage());
             Ok(0)
@@ -462,6 +516,39 @@ fn read_secret() -> Option<String> {
     let _ = write!(std::io::stderr(), "{}", tr("값(입력은 표시되지 않음): ", "Value (input hidden): ", "值（输入不会显示）："));
     let _ = std::io::stderr().flush();
     rpassword::read_password().ok()
+}
+
+/// 파일 암호는 사람이 터미널에서 직접 입력한다 (파이프·인자로 받지 않아 에이전트가 대신 넣을 수 없다).
+/// None = 터미널이 아님 (메시지는 이미 출력함)
+fn prompt_passphrase(label: &str) -> Result<Option<String>, Error> {
+    if !std::io::stdin().is_terminal() {
+        err(&tr(
+            "파일 암호는 터미널에서 직접 입력해야 합니다",
+            "Type the file passphrase in a terminal",
+            "必须在终端中直接输入文件密码",
+        ));
+        return Ok(None);
+    }
+    let _ = write!(std::io::stderr(), "{label}");
+    let _ = std::io::stderr().flush();
+    rpassword::read_password().map(Some).map_err(|e| Error::Backend(e.to_string()))
+}
+
+/// 새 암호를 두 번 입력받는다
+fn new_passphrase() -> Result<Option<String>, Error> {
+    let label = tr(
+        &format!("새 파일 암호 ({}자 이상): ", transfer::MIN_PASSPHRASE_CHARS),
+        &format!("New file passphrase (at least {} characters): ", transfer::MIN_PASSPHRASE_CHARS),
+        &format!("新的文件密码（至少 {} 个字符）：", transfer::MIN_PASSPHRASE_CHARS),
+    );
+    let Some(first) = prompt_passphrase(&label)? else { return Ok(None) };
+    transfer::check_passphrase(&first)?;
+    let Some(again) = prompt_passphrase(&tr("한 번 더: ", "Again: ", "再输入一次："))? else { return Ok(None) };
+    if first != again {
+        err(&tr("두 암호가 다릅니다", "The passphrases don't match", "两次输入的密码不一致"));
+        return Ok(None);
+    }
+    Ok(Some(first))
 }
 
 /// 시크릿을 환경변수로 넣어 명령을 하위 프로세스로 실행한다.

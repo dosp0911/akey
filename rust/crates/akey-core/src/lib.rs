@@ -5,6 +5,7 @@ pub mod error;
 pub mod grants;
 pub mod i18n;
 pub mod settings;
+pub mod transfer;
 pub mod vault;
 
 use std::collections::BTreeMap;

@@ -399,6 +399,73 @@ Local secrets (API keys, tokens, passwords) live in `akey`. Never put them in fi
 - Exit 77 = I declined; don't retry.
 ";
 
+// MARK: 다른 컴퓨터로 옮기기 (암호 건 파일)
+
+/// 모든 값을 파일로 꺼내므로 잠금 해제 세션과 상관없이 매번 인증한다.
+/// 암호 확인(두 번 입력 일치)은 화면에서 하고, 길이는 여기서 다시 확인한다.
+#[tauri::command]
+pub async fn export_secrets(app: AppHandle, state: State<'_, AppState>, passphrase: String) -> CmdResult<String> {
+    use tauri_plugin_dialog::DialogExt;
+    akey_core::transfer::check_passphrase(&passphrase).map_err(e)?;
+    let reason = tr("모든 시크릿을 파일로 내보내려고 합니다", "export every secret to a file", "将所有密钥导出到文件");
+    if !state.confirm(&app, reason).await {
+        return Err(cancelled());
+    }
+    let bundle = akey_core::transfer::collect(&*state.store);
+    state.relock_if_no_session();
+    let data = akey_core::transfer::encrypt(&bundle.map_err(e)?, &passphrase).map_err(e)?;
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_file_name(akey_core::transfer::default_file_name())
+        .add_filter("age", &[akey_core::transfer::EXTENSION])
+        .blocking_save_file()
+    else {
+        return Err(cancelled());
+    };
+    let path = path.into_path().map_err(|err| err.to_string())?;
+    akey_core::transfer::write_file(&path, &data, true).map_err(|err| err.to_string())?;
+    Ok(tr(
+        &format!("내보냄: {} (허용 설정은 담지 않음)", path.display()),
+        &format!("Exported: {} (access settings are not included)", path.display()),
+        &format!("已导出：{}（不包含访问设置）", path.display()),
+    ))
+}
+
+/// 파일을 고르고 풀어서 넣는다. 새 이름은 인증 없이 (새 시크릿 등록과 같음), 덮어쓰기는 인증한다.
+#[tauri::command]
+pub async fn import_secrets(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    passphrase: String,
+    overwrite: bool,
+) -> CmdResult<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(path) = app.dialog().file().add_filter("age", &[akey_core::transfer::EXTENSION]).blocking_pick_file() else {
+        return Err(cancelled());
+    };
+    let path = path.into_path().map_err(|err| err.to_string())?;
+    let data = std::fs::read(&path).map_err(|err| format!("{}: {err}", path.display()))?;
+    let bundle = akey_core::transfer::decrypt(&data, &passphrase).map_err(e)?;
+    let conflicts = akey_core::transfer::conflicts(&*state.store, &bundle).map_err(e)?;
+    if overwrite && !conflicts.is_empty() {
+        let list = conflicts.join(", ");
+        let reason = tr(
+            &format!("가져오면서 덮어쓰려고 합니다: {list}"),
+            &format!("overwrite while importing: {list}"),
+            &format!("导入时覆盖：{list}"),
+        );
+        if !state.confirm(&app, reason).await {
+            return Err(cancelled());
+        }
+    }
+    let report = akey_core::transfer::apply(&*state.store, &bundle, overwrite);
+    state.relock_if_no_session();
+    let report = report.map_err(e)?;
+    changed(&app);
+    Ok(report.summary())
+}
+
 /// 시크릿이 아닌 안내 문구라 클립보드 기록 앱에서 숨기지 않는다.
 #[tauri::command]
 pub fn copy_agent_prompt() -> CmdResult<String> {

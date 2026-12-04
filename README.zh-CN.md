@@ -109,6 +109,8 @@ akey groups                       列出分组（编号、名称、数量）
 akey groups G 名称|--clear        重命名 / 清除分组名称
 akey allow NAME|--all [--hours N] 允许助手无需验证即可读取（省略 N 表示不过期）
 akey deny NAME|--all              撤销访问
+akey export FILE                  全部导出到受密码保护的文件（age 格式）
+akey import FILE [--overwrite]    在另一台电脑上导入（跳过已存在的名称）
 ```
 
 何时需要验证：
