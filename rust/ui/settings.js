@@ -88,7 +88,21 @@ async function render() {
     el("div", { class: "help", text: t("revokeAllHelp") }),
     agentError ? el("div", { class: "help error", text: agentError }) : null);
 
-  const children = [general, security, agent];
+  // 에이전트 안내 문구: CLAUDE.md / AGENTS.md 에 붙여 넣도록 복사
+  const copyBtn = el("button", { class: "btn", text: t("copy"),
+    onclick: async () => {
+      try { copyBtn.textContent = await invoke("copy_agent_prompt"); }
+      catch (err) { copyBtn.textContent = String(err); }
+      setTimeout(() => { copyBtn.textContent = t("copy"); }, 1400);
+    } });
+  const prompt = el("section", { class: "group" },
+    el("div", { class: "setting" },
+      el("label", { text: t("agentPrompt") }),
+      copyBtn),
+    el("div", { class: "help", text: t("agentPromptHelp") }),
+    el("pre", { class: "prompt", text: s.agent_prompt }));
+
+  const children = [general, security, agent, prompt];
   if (s.windows_hello) children.push(el("div", { class: "help warning", text: t("helloWarning") }));
   document.getElementById("root").replaceChildren(...children);
   fit();

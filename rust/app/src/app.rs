@@ -39,6 +39,7 @@ pub fn run() {
             crate::commands::set_unlock_minutes,
             crate::commands::set_conceal_clipboard,
             crate::commands::set_autostart,
+            crate::commands::copy_agent_prompt,
             crate::commands::open_settings,
             crate::commands::fit_popover,
             crate::commands::resize_popover,

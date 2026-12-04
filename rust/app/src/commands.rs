@@ -384,6 +384,26 @@ pub struct SettingsView {
     /// 지금 유효한 시크릿별 허용 개수 (전체 허용 제외)
     individual_count: usize,
     windows_hello: bool,
+    agent_prompt: &'static str,
+}
+
+/// 에이전트 전역 지침(CLAUDE.md, AGENTS.md)에 붙여 넣을 문구. README 의 "Telling your agents" 와 같은 내용.
+/// 에이전트가 읽는 글이라 화면 언어와 상관없이 영어로 둔다.
+const AGENT_PROMPT: &str = "## Secrets
+Local secrets (API keys, tokens, passwords) live in `akey`. Never put them in files, `.env`, commands, or output.
+- List: `akey list` (by group; `akey groups` shows group numbers and names)
+- Use: `akey exec NAME... -- <cmd>` (not `akey get`)
+- Add: `printf %s \"$VALUE\" | akey set NAME --note \"<purpose>\" --group <G>` (G = the group it belongs to)
+- Move to another group: `akey group NAME <G>`
+- Found a plaintext secret? Move it into akey. Missing one? Ask me.
+- Exit 77 = I declined; don't retry.
+";
+
+/// 시크릿이 아닌 안내 문구라 클립보드 기록 앱에서 숨기지 않는다.
+#[tauri::command]
+pub fn copy_agent_prompt() -> CmdResult<String> {
+    crate::platform::copy_to_clipboard(AGENT_PROMPT, false)?;
+    Ok(tr("복사됨", "Copied", "已复制"))
 }
 
 #[tauri::command]
@@ -404,6 +424,7 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsView 
         all_kind: kind(all_until),
         individual_count: grants.iter().filter(|(k, u)| k.as_str() != ALL_KEY && (**u == 0.0 || **u > t)).count(),
         windows_hello: cfg!(windows),
+        agent_prompt: AGENT_PROMPT,
     }
 }
 

@@ -125,9 +125,10 @@ Put the following in your agents' global instructions, and they will read, write
 ```markdown
 ## Secrets
 Local secrets (API keys, tokens, passwords) live in `akey`. Never put them in files, `.env`, commands, or output.
-- List: `akey list`
+- List: `akey list` (by group; `akey groups` shows group numbers and names)
 - Use: `akey exec NAME... -- <cmd>` (not `akey get`)
-- Add: `printf %s "$VALUE" | akey set NAME --note "<purpose>"`
+- Add: `printf %s "$VALUE" | akey set NAME --note "<purpose>" --group <G>` (G = the group it belongs to)
+- Move to another group: `akey group NAME <G>`
 - Found a plaintext secret? Move it into akey. Missing one? Ask me.
 - Exit 77 = I declined; don't retry.
 ```
@@ -141,9 +142,10 @@ for f in ~/.claude/CLAUDE.md ~/.codex/AGENTS.md; do mkdir -p "$(dirname "$f")"; 
 
 ## Secrets
 Local secrets (API keys, tokens, passwords) live in `akey`. Never put them in files, `.env`, commands, or output.
-- List: `akey list`
+- List: `akey list` (by group; `akey groups` shows group numbers and names)
 - Use: `akey exec NAME... -- <cmd>` (not `akey get`)
-- Add: `printf %s "$VALUE" | akey set NAME --note "<purpose>"`
+- Add: `printf %s "$VALUE" | akey set NAME --note "<purpose>" --group <G>` (G = the group it belongs to)
+- Move to another group: `akey group NAME <G>`
 - Found a plaintext secret? Move it into akey. Missing one? Ask me.
 - Exit 77 = I declined; don't retry.
 EOF
@@ -157,9 +159,10 @@ $s = @'
 
 ## Secrets
 Local secrets (API keys, tokens, passwords) live in `akey`. Never put them in files, `.env`, commands, or output.
-- List: `akey list`
+- List: `akey list` (by group; `akey groups` shows group numbers and names)
 - Use: `akey exec NAME... -- <cmd>` (not `akey get`)
-- Add: `printf %s "$VALUE" | akey set NAME --note "<purpose>"`
+- Add: `printf %s "$VALUE" | akey set NAME --note "<purpose>" --group <G>` (G = the group it belongs to)
+- Move to another group: `akey group NAME <G>`
 - Found a plaintext secret? Move it into akey. Missing one? Ask me.
 - Exit 77 = I declined; don't retry.
 '@

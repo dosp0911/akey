@@ -69,6 +69,8 @@ const STRINGS = {
   revokeAllButton: ["모든 허용 해제", "Revoke all access", "撤销全部访问"],
   revokeAllHelp: ["전체 허용과 시크릿별 허용을 모두 지워 모든 시크릿을 '매번 묻기'로 되돌립니다.", "Clears all-access and every per-secret access, so every secret asks again.", "清除全部允许和每个密钥的允许，使所有密钥恢复“每次询问”。"],
   agentAccessHelp: ["켜면 모든 시크릿(앞으로 추가될 것 포함)을 에이전트(CLI)가 인증 없이 읽습니다. 바꿀 때 인증을 묻습니다.", "When on, agents (CLI) can read every secret, including future ones, without authentication. Changing it asks for authentication.", "开启后，助手（命令行）无需验证即可读取所有密钥（包括以后添加的）。更改时需要验证。"],
+  agentPrompt: ["에이전트 안내 문구", "Instructions for agents", "给助手的说明"],
+  agentPromptHelp: ["~/.claude/CLAUDE.md 나 AGENTS.md 에 붙여 넣으면 에이전트가 시크릿을 akey 로만 다룹니다.", "Paste into ~/.claude/CLAUDE.md or AGENTS.md so agents handle secrets only through akey.", "粘贴到 ~/.claude/CLAUDE.md 或 AGENTS.md，助手就只通过 akey 处理密钥。"],
   helloWarning: ["Windows Hello PIN 을 재설정하거나 TPM 을 초기화하면 '매번 묻기' 시크릿 값은 복구할 수 없습니다. 중요한 키는 원본을 따로 보관하세요.", "If you reset your Windows Hello PIN or clear the TPM, values of 'ask every time' secrets can't be recovered. Keep originals of important keys elsewhere.", "如果重置 Windows Hello PIN 或清除 TPM，“每次询问”密钥的值将无法恢复。请另外保存重要密钥的原始值。"],
 };
 
